@@ -32,7 +32,7 @@ class MainActivity : Activity() {
         "跳转登录 APP 领奖励（独立）" to "appjump", "浏览页面" to "page",
         "浏览好物" to "goods", "优惠活动" to "promo", "60 秒游戏" to "games",
         "10 秒浏览" to "browse10", "20 秒游戏" to "play20", "听书" to "listen30",
-        "短剧" to "watch60", "游戏中心导航" to "center"
+        "短剧" to "watch60", "小象超市专属福利" to "elephant", "游戏中心导航" to "center"
     )
     private val updates = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) { refresh() }
@@ -62,7 +62,7 @@ class MainActivity : Activity() {
             }
         }
         text("加次数助手", 28f)
-        text("0.1.0 · Android 本地版\n运行前请将屏幕设置为 1080×2400 竖屏，保持解锁，并打开美团「加次数」页面。")
+        text("0.2.0 · Android 本地版\n运行前请将屏幕设置为 1080×2400 竖屏，保持解锁，并打开美团「加次数」页面。")
         status = text("正在检查服务状态", 18f)
         button("开启无障碍服务") { explainAccess() }
         if (Build.VERSION.SDK_INT >= 33) {

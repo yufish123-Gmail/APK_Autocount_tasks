@@ -1,8 +1,10 @@
 # APK_Autocount_tasks
 
+交接请先读 [会话记忆与待办](memory.md)。当前版本为 **0.2.0**，对应「组件研究1」的 `47cebcd`。新增小象超市专属入口、动态任务总数、延迟到账复查及会话摘要。八项日常与跳转登录仍分开。构建无需安装新 IDE。详见 [技术架构和验收](docs/架构与验收-0.2.0.md)。
+
 将 [Mgame-auto-count-tasks](https://github.com/yufish123-Gmail/Mgame-auto-count-tasks) 的任务辅助功能移植为可安装的 Android APK。在用户授权并主动启动后，由手机完成界面识别、操作、计时、返回和奖励核对。
 
-本仓库创建于 2026-11-26。已实现 Android 工程、无障碍控制、中文 OCR、完整任务引擎、独立跳转入口和运行记录，并生成签名 APK。40 项 Python 测试、2 项 Kotlin 测试、Android Lint 和本地 Android 模拟器端到端自检通过，手机端实际结算效果待后续真机验证。详见 [本地自测记录](docs/本地自测记录.md)。
+本仓库创建于 2026-11-26。已实现 Android 工程、无障碍控制、中文 OCR、完整任务引擎、独立跳转入口和运行记录，并生成签名 APK。132 项 Python 测试、4 项 Kotlin 测试、Android Lint 和本地 Android 模拟器端到端自检通过，手机端实际结算效果待后续真机验证。详见 [0.2.0 技术架构和验收](docs/架构与验收-0.2.0.md)。
 
 ## 项目目标
 
@@ -11,7 +13,7 @@
 - 为八个日常阶段提供统一入口，为「跳转登录 APP 领奖励」提供独立入口。
 - 支持查看阶段进度、暂停、停止及导出诊断记录。
 
-首版使用 Kotlin 原生控制层与 Chaquopy 内嵌 Python，引擎使用 OpenCV 和 NumPy，中文 OCR 使用 ML Kit 内置模型。完整迁入上游任务规则与 78 张识别模板，来源和变更见 [UPSTREAM.md](docs/UPSTREAM.md)。最低 Android 11（API 30），支持 arm64-v8a 和 x86_64，当前识别范围为 1080×2400 竖屏。
+首版使用 Kotlin 原生控制层与 Chaquopy 内嵌 Python，引擎使用 OpenCV 和 NumPy，中文 OCR 使用 ML Kit 内置模型。完整迁入上游任务规则与 101 张识别模板，来源和变更见 [UPSTREAM.md](docs/UPSTREAM.md)。最低 Android 11（API 30），支持 arm64-v8a 和 x86_64，当前识别范围为 1080×2400 竖屏。
 
 当前 OpenCV 和 NumPy Android 预编译依赖使用 4 KB ELF 对齐，安装包按 4 KB 内存页设备适配。部分新机的 16 KB 内存页需要升级或重新编译 native 依赖。运行前会检查并提示不兼容的页大小。
 
@@ -44,7 +46,7 @@ $env:APK_JAVA_HOME = 'C:\path\to\jdk'
 
 工具、SDK、Python 运行时和缓存分别保存在 `.tooling/`、`.cache/` 等被忽略的目录。Release 使用本地生成的独立签名，材料在 `signing/`，需妥善保存该目录才能继续覆盖升级。首次准备工具时需要下载依赖，并接受 Android SDK 许可。
 
-构建输出为 `android/app/build/outputs/apk/release/app-release.apk` 和 `android/app/build/outputs/apk/debug/app-debug.apk`。构建脚本同时将 Release 安装包复制到 `dist/APK_Autocount_tasks-0.1.0.apk`。APK 和签名材料由 Git 忽略。
+构建输出为 `android/app/build/outputs/apk/release/app-release.apk` 和 `android/app/build/outputs/apk/debug/app-debug.apk`。构建脚本同时将 Release 安装包复制到 `dist/APK_Autocount_tasks-0.2.0.apk`。APK 和签名材料由 Git 忽略。
 
 本地模拟器自检使用 Android 11（API 30）、x86_64、1080×2400。使用 `scripts/build.ps1 -Instrumentation` 生成测试 APK，再用 `scripts/emulator-test.ps1` 对本地模拟器执行安装与端到端自检。脚本限定 `emulator-*` 目标，并核对 `ro.kernel.qemu=1`。本次使用专用 ADB 端口 15537 和 `emulator-5580`。该测试验证截图、中文 OCR 和引擎，平台实际奖励需另行验收。
 
@@ -80,7 +82,7 @@ $env:APK_JAVA_HOME = 'C:\path\to\jdk'
     → 下一项 / 有限恢复 / 人工接力
 ```
 
-无障碍控件可用时优先使用控件动作，自绘页面采用截图定位和手势。跨 APP 跳转保留美团任务里的原始入口。返回后先读取任务状态，避免重复计时或领取。
+当前实现通过窗口信息、截图定位和手势操作。跨 APP 跳转保留美团任务里的原始入口。返回后先读取任务状态，避免重复计时或领取。
 
 桌面版的 ADB、Windows OCR 和 Windows 会话锁需要替换。普通 APK 的恢复流程采用返回、唤回美团及重新进入任务页。美团确需强制停止时，由用户操作后继续核对进度。详细接口、方案比较与权限依据见 [APK 移植技术分析](docs/APK移植技术分析.md)。
 
@@ -117,6 +119,6 @@ $env:APK_JAVA_HOME = 'C:\path\to\jdk'
 - `scripts/` 保存环境准备、本地测试、构建与上游只读导入脚本。
 - `tests/` 保存本地任务和适配测试，本地计划在 `.planning/`，电脑端诊断文件在 `runs/`。
 
-首轮迁移参考上游提交 [d352788a8018635857e485f22c4d198f7e942a95](https://github.com/yufish123-Gmail/Mgame-auto-count-tasks/tree/d352788a8018635857e485f22c4d198f7e942a95)。上游 2026-11-26 记录的八个日常阶段结算、140 次和 37 分 02 秒用于理解现有行为。Android 端需独立取得验收证据。
+首轮迁移参考上游提交 [47cebcdde1a4fbea839df80cb5a4ae8a1adac522](https://github.com/yufish123-Gmail/Mgame-auto-count-tasks/tree/47cebcdde1a4fbea839df80cb5a4ae8a1adac522)。上游 2026-11-26 记录的八个日常阶段结算、140 次和 37 分 02 秒用于理解现有行为。Android 端需独立取得验收证据。
 
 后续代码、文档、构建产物、计划和诊断文件均保存在本仓库目录内。运行记录、缓存、环境配置与签名材料由 Git 忽略。上游模板或源码迁入时核对授权、标注来源和基线提交。

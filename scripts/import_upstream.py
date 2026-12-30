@@ -7,7 +7,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT.parent / "Mgame-auto-count-tasks"
-COMMIT = "d352788a8018635857e485f22c4d198f7e942a95"
+COMMIT = "47cebcdde1a4fbea839df80cb5a4ae8a1adac522"
 PYTHON = ROOT / "android/app/src/main/python"
 
 
@@ -31,9 +31,14 @@ def main():
     core = core.replace("import argparse\n", "").replace("import subprocess\n", "")
     core = core.replace("import shutil\n", "").replace("import os\n", "")
     # Native Android bindings are installed explicitly by android_runtime.configure.
-    start = core.index("def read_ocr(")
-    end = core.index("\ndef read_progress(", start)
-    core = core[:start] + 'def read_ocr(trace, image, filename, *, layout=False):\n    raise RuntimeError("Android OCR bridge is not configured")\n\n' + core[end:]
+    phone = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Phone")
+    profile = next(node for node in phone.body if getattr(node, "name", None) == "open_profile_from_main")
+    import textwrap
+    core += "\n\n" + textwrap.dedent("".join(original.splitlines(True)[profile.lineno-1:profile.end_lineno]))
+    start = core.index("    save_image(path, image)", core.index("def read_ocr("))
+    end = core.index("    if reuse:", start)
+    core = core[:start] + '    result = ocr_backend(trace, image, filename, layout).decode("utf-8").strip()\n' + core[end:]
+    core += '\n\ndef ocr_backend(trace, image, filename, layout):\n    raise RuntimeError("OCR unavailable")\n'
     (PYTHON / "mgame_core.py").write_text(
         "# Adapted from Mgame-auto-count-tasks at " + COMMIT + "\n" + core.rstrip() + "\n", encoding="utf-8")
     names = subprocess.run(["git", "-C", str(SOURCE), "ls-tree", "-r", "--name-only", COMMIT],
@@ -56,6 +61,13 @@ def main():
                 "test_adb_missing_device_is_recognized_as_usb_loss",
                 "test_rotated_live_capture_retries_before_matching",
                 "test_game_still_foreground_after_main_recovery_gets_one_restart"}
+    excluded.update({"test_close_mango_pip_requires_pinned_task_owned_by_mango",
+                     "test_screencap_timeout_is_retryable",
+                     "test_usb_online_without_a_foreground_activity_keeps_waiting",
+                     "test_foreground_read_probes_usb_after_a_partial_adb_result"})
+    tests = tests.replace("helper.Phone.open_profile_from_main", "helper.open_profile_from_main")
+    tests = tests.replace('"run_command"', '"ocr_backend"')
+    tests = tests.replace("self.assertEqual(save.call_count, 3)", "save.assert_not_called()")
     test_lines = tests.splitlines(keepends=True)
     test_tree = ast.parse(tests)
     for cls in test_tree.body:

@@ -51,8 +51,14 @@ class AutomationService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val session = SessionGate()
     private val recognizer by lazy { TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build()) }
-    @Volatile private var lastActivityPackage = ""
-    @Volatile private var lastActivityName = ""
+    private val tracker = WindowTracker()
+    private var captured: WindowKey? = null
+    private var observed: WindowKey? = null
+    fun hasPip() = windows.any { it.isInPictureInPictureMode }
+    private fun windowKey(): WindowKey? {
+        val root = rootInActiveWindow ?: return null
+        return WindowKey(root.packageName?.toString() ?: return null, root.windowId)
+    }
     @Volatile private var screenshots = false
     @Volatile private var lastCapture = 0L
     @Volatile private var detail = "服务已连接"
@@ -69,12 +75,8 @@ class AutomationService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        val pkg = event.packageName?.toString() ?: return
-        val name = event.className?.toString() ?: return
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            name.contains(".") && name.endsWith("Activity")) {
-            lastActivityPackage = pkg
-            lastActivityName = if (name.startsWith(".")) pkg + name else name
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            tracker.update(event.packageName?.toString(), event.windowId, event.className?.toString())
         }
     }
 
@@ -108,7 +110,13 @@ class AutomationService : AccessibilityService() {
                 checkActive()
                 if (task != "selftest") {
                     openMeituan()
-                    Thread.sleep(1500)
+                    val deadline = android.os.SystemClock.elapsedRealtime() + 8000
+                    while (windowKey()?.pkg != MEITUAN) {
+                        checkActive()
+                        check(android.os.SystemClock.elapsedRealtime() < deadline) { "请先打开美团加次数页面" }
+                        Thread.sleep(150)
+                    }
+                    Thread.sleep(350)
                 }
                 checkActive()
                 val result = Python.getInstance().getModule("android_runtime")
@@ -148,13 +156,13 @@ class AutomationService : AccessibilityService() {
 
     fun foreground(): String {
         checkActive()
-        val root = rootInActiveWindow
-        val pkg = root?.packageName?.toString()
-        val name = if (pkg != null && pkg == lastActivityPackage) lastActivityName else null
+        val key = windowKey()
+        observed = key
+        val pkg = key?.pkg
+        val name = tracker.component(key)
         return JSONArray().put(pkg ?: JSONObject.NULL).put(name ?: JSONObject.NULL).toString()
     }
 
-    private fun currentPackage(): String? = rootInActiveWindow?.packageName?.toString()
 
     fun capture(): ByteArray {
         checkActive()
@@ -164,6 +172,8 @@ class AutomationService : AccessibilityService() {
         val latch = CountDownLatch(1)
         var data: ByteArray? = null
         var failure: String? = null
+        val before = windowKey()
+        captured = null
         takeScreenshot(Display.DEFAULT_DISPLAY, captureCallbacks, object : TakeScreenshotCallback {
             override fun onSuccess(result: ScreenshotResult) {
                 try {
@@ -189,6 +199,8 @@ class AutomationService : AccessibilityService() {
         })
         await(latch, 12)
         lastCapture = android.os.SystemClock.elapsedRealtime()
+        check(before == windowKey()) { "截图时窗口发生变化" }
+        captured = before
         return data ?: error(failure ?: "截图超时")
     }
 
@@ -228,13 +240,14 @@ class AutomationService : AccessibilityService() {
         } finally { bitmap.recycle() }
     }
 
-    fun tap(x: Int, y: Int) = gesture(x, y, x, y, 60)
+    fun tap(x: Int, y: Int, pkg: String) = gesture(x, y, x, y, 60, pkg)
     fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, duration: Int) = gesture(x1, y1, x2, y2, duration)
 
-    private fun gesture(x1: Int, y1: Int, x2: Int, y2: Int, duration: Int) {
+    private fun gesture(x1: Int, y1: Int, x2: Int, y2: Int, duration: Int, pkg: String = MEITUAN) {
         checkActive()
         require(x1 in 0..1079 && x2 in 0..1079 && y1 in 0..2399 && y2 in 0..2399)
-        val pkg = currentPackage() ?: error("无法确认前台窗口")
+        val target = captured ?: error("请重新识别当前窗口")
+        check(target.pkg == pkg && (pkg == MEITUAN || pkg == "com.tencent.qqlive")) { "该应用不允许自动点击" }
         val token = session.token()
         val path = Path().apply {
             moveTo(x1.toFloat(), y1.toFloat())
@@ -245,7 +258,7 @@ class AutomationService : AccessibilityService() {
         val latch = CountDownLatch(1)
         var complete = false
         main.post {
-            if (!isActive() || !session.accepts(token) || currentPackage() != pkg) {
+            if (!isActive() || !session.accepts(token) || windowKey() != target || hasPip()) {
                 latch.countDown()
                 return@post
             }
@@ -262,6 +275,7 @@ class AutomationService : AccessibilityService() {
     fun globalAction(name: String) {
         checkActive()
         val token = session.token()
+        val expected = observed ?: error("无法确认目标窗口")
         val action = when (name) {
             "back" -> GLOBAL_ACTION_BACK
             "home" -> GLOBAL_ACTION_HOME
@@ -270,7 +284,7 @@ class AutomationService : AccessibilityService() {
         val latch = CountDownLatch(1)
         var accepted = false
         main.post {
-            if (isActive() && session.accepts(token)) accepted = performGlobalAction(action)
+            if (isActive() && session.accepts(token) && windowKey() == expected && !hasPip()) accepted = performGlobalAction(action)
             latch.countDown()
         }
         await(latch, 3)
@@ -324,10 +338,10 @@ class AutomationService : AccessibilityService() {
                 val names = mapOf("page" to "浏览页面", "goods" to "浏览好物",
                     "promo" to "优惠活动", "games" to "60 秒游戏", "browse10" to "10 秒浏览",
                     "play20" to "20 秒游戏", "listen30" to "听书", "watch60" to "短剧",
-                    "appjump" to "跳转登录 APP 领奖励")
+                    "elephant" to "小象超市", "appjump" to "跳转登录 APP 领奖励")
                 status("正在执行：" + (names[stage] ?: "任务"))
             }
-            "app_jump_progress" -> status("跳转奖励进度：" + event.optInt("completed") + "/8")
+            "app_jump_progress" -> status("跳转奖励进度：" + event.optInt("completed") + "/" + event.optInt("total"))
             "stopped" -> status(event.optString("reason"))
             else -> sendBroadcast(Intent(UPDATE).setPackage(packageName))
         }

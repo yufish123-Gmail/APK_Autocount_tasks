@@ -3,9 +3,9 @@
 本项目基于用户授权迁入以下上游内容。
 
 - 仓库为 [yufish123-Gmail/Mgame-auto-count-tasks](https://github.com/yufish123-Gmail/Mgame-auto-count-tasks)。
-- 固定提交为 `d352788a8018635857e485f22c4d198f7e942a95`。
+- 固定提交为 `47cebcdde1a4fbea839df80cb5a4ae8a1adac522`。
 - `android/app/src/main/python/mgame_core.py` 来自上游 `coin_helper.py` 的任务与识别逻辑。
-- `android/app/src/main/python/templates/` 中的 78 张 PNG 来自上游同名目录。
+- `android/app/src/main/python/templates/` 中的 101 张 PNG 来自上游同名目录。
 - `tests/test_upstream_rules.py` 来自上游规则测试，移除了依赖桌面 ADB 实现的测试，Android 控制层另有适配测试。
 - [upstream-manifest.json](upstream-manifest.json) 记录原始内容校验值。导入脚本只读上游 Git 提交，向本仓库写入文件。
 

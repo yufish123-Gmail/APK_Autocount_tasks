@@ -37,7 +37,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Build failed with exit $LASTEXITCODE" }
     $distribution = Join-Path $projectRoot 'dist'
     New-Item -ItemType Directory -Force -Path $distribution | Out-Null
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'android/app/build/outputs/apk/release/app-release.apk') -Destination (Join-Path $distribution 'APK_Autocount_tasks-0.1.0.apk') -Force
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'android/app/build/outputs/apk/release/app-release.apk') -Destination (Join-Path $distribution 'APK_Autocount_tasks-0.2.0.apk') -Force
 } finally {
     if ($locationPushed) { Pop-Location }
     & subst.exe $drive /D
